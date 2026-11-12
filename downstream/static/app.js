@@ -4,6 +4,8 @@ const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 const state = {info:null, mode:"video", selected:null, jobs:[], health:null, view:"download", busy:false, known:new Map(), initialized:false};
 const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const API_BASE = (window.DOWNSTREAM_CONFIG?.backendUrl || "").replace(/\/$/, "");
+let accessToken = "";
 const terminal = new Set(["completed","failed","cancelled","interrupted","expired"]);
 const outputOptions = {
   video: [["mkv","MKV · source quality"],["mp4","MP4 · source codecs"],["webm","WebM · compatible streams"],["mp4-h264","MP4 · convert to H.264 + AAC"]],
@@ -44,7 +46,7 @@ function notice(message){$("#notice").textContent=message || "";$("#notice").hid
 let toastTimer;
 function toast(message){clearTimeout(toastTimer);$("#toast").textContent=message;$("#toast").hidden=false;toastTimer=setTimeout(()=>$("#toast").hidden=true,6000);}
 async function api(path, options={}){
-  const response=await fetch(path,{credentials:"same-origin",...options, headers:{"Content-Type":"application/json",...options.headers}});
+  const response=await fetch(API_BASE+path,{credentials:"same-origin",...options, headers:{"Content-Type":"application/json",...(accessToken?{"Authorization":"Bearer "+accessToken}:{}),...options.headers}});
   if(response.status===401 && path!=="/api/session"){
     if(!$("#access-dialog").open) $("#access-dialog").showModal();
     throw new Error("Enter your server access key to connect.");
@@ -129,7 +131,7 @@ $("#best-format").addEventListener("click",()=>{
 $("#prepare-button").addEventListener("click",async()=>{
   if(!state.info)return;const button=$("#prepare-button");button.disabled=true;notice("");
   try{
-    await api("/api/jobs",{method:"POST",body:JSON.stringify({inspection_id:state.info.inspection_id,mode:state.mode,format_id:state.selected,audio_id:$("#audio-track").value||null,output:$("#output-format").value,metadata:$("#metadata").checked,thumbnail:$("#thumbnail").checked,subtitle:$("#subtitles").value||null,rights_confirmed:$("#rights").checked})});
+    await api("/api/jobs",{method:"POST",body:JSON.stringify({inspection_id:state.info.inspection_id,transfer:$("#transfer-mode").value,mode:state.mode,format_id:state.selected,audio_id:$("#audio-track").value||null,output:$("#output-format").value,metadata:$("#metadata").checked,thumbnail:$("#thumbnail").checked,subtitle:$("#subtitles").value||null,rights_confirmed:$("#rights").checked})});
     toast("Added to your downloads. You can keep browsing while it prepares.");await refreshJobs();
   }catch(error){notice(error.message);}finally{updateSelection();}
 });
@@ -142,7 +144,7 @@ function jobMarkup(job){
     links=job.artifacts.map((file,index)=>`<a href="/api/jobs/${job.id}/files/${index}" download="${escapeHTML(file.name)}" class="${index?"artifact-link":"save-file"}">${index===0?"Save file ↓":escapeHTML(file.kind==="subtitle"?"Save captions ↓":"Save thumbnail ↓")}</a>`).join("");
   }
   const verification=verified ? (verified.height ? `${verified.height}p · ${Math.round(verified.fps)} fps · ${verified.audio_codec}` : `${verified.audio_codec} audio`) : "";
-  return `<article class="job" data-job="${job.id}"><h3 class="job-title">${escapeHTML(job.title)}</h3><p class="job-meta">${escapeHTML(quality(fmt))} · ${escapeHTML(job.selection.output.toUpperCase())}</p><div class="job-status ${job.status}"><span>${statusLabels[job.status]||escapeHTML(job.status)}</span><span>${job.status==="downloading"?Math.round(job.progress)+"% stream":job.status==="completed"?escapeHTML(bytes(job.artifacts[0]?.size)):""}</span></div>${active?`<progress max="100" ${job.status==="downloading"?`value="${Number(job.progress)||0}"`:""} aria-label="Current stream download progress"></progress>`:""}<p class="job-message">${escapeHTML(job.message)}${job.speed?" · "+escapeHTML(bytes(job.speed))+"/s":""}${job.eta?" · "+duration(job.eta)+" left":""}</p>${verification?`<p class="job-verified">✓ Verified ${escapeHTML(verification)}</p>`:""}<div class="job-actions">${links}${active?'<button data-action="cancel" class="cancel">Cancel</button>':""}${["failed","cancelled","interrupted"].includes(job.status)?'<button data-action="retry">Retry ↻</button>':""}${!active?'<button data-action="delete" class="delete">Remove</button>':""}</div></article>`;
+  return `<article class="job" data-job="${job.id}"><h3 class="job-title">${escapeHTML(job.title)}</h3><p class="job-meta">${escapeHTML(quality(fmt))} · ${escapeHTML(job.selection.output.toUpperCase())}</p><div class="job-status ${job.status}"><span>${statusLabels[job.status]||escapeHTML(job.status)}</span><span>${job.status==="downloading"?Math.round(job.progress)+"% stream":job.status==="completed"?escapeHTML(bytes(job.artifacts[0]?.size)):""}</span></div>${active?`<progress max="100" ${job.status==="downloading"?`value="${Number(job.progress)||0}"`:""} aria-label="Current stream download progress"></progress>`:""}<p class="job-message">${escapeHTML(job.message)}${job.speed?" · "+(job.speed/1e6).toFixed(2)+" MB/s ("+(job.speed*8/1e6).toFixed(2)+" Mbps)":""}${job.eta?" · "+duration(job.eta)+" left":""}${job.connections?" · "+job.connections+" connections":""}${job.downloaded?" · "+escapeHTML(bytes(job.downloaded))+" received":""}</p>${verification?`<p class="job-verified">✓ Verified ${escapeHTML(verification)}</p>`:""}<div class="job-actions">${links}${active?'<button data-action="cancel" class="cancel">Cancel</button>':""}${["failed","cancelled","interrupted"].includes(job.status)?'<button data-action="retry">Retry ↻</button>':""}${!active?'<button data-action="delete" class="delete">Remove</button>':""}</div></article>`;
 }
 function emptyJobs(history=false){return `<div class="queue-empty"><span class="empty-arrow" aria-hidden="true">↧</span><strong>${history?"Nothing here yet":"Your queue is clear"}</strong><p>${history?"Your download history will appear here.":"Paste a link to start your next save.<br>Progress will appear right here."}</p></div>`;}
 let lastRender="";
@@ -175,16 +177,25 @@ $("#history-search").addEventListener("input",renderJobs);$("#history-filter").a
 async function checkHealth(){
   const health=await api("/api/health");state.health=health;
   const dep=health.dependencies, ready=dep.ready;
-  $("#connection").textContent=ready?"Local engine connected":"Setup needed";$("#connection").className="connection "+(ready?"connected":"offline");
-  $("#dependency-status").innerHTML=[["yt-dlp",dep.yt_dlp],["FFmpeg",dep.ffmpeg?"Available":null],["ffprobe",dep.ffprobe?"Available":null],["JavaScript runtime",dep.js_runtime]].map(([label,value])=>`<div class="dependency-row"><span>${label}</span><span class="${value?"":"missing"}">${escapeHTML(value||"Missing")}</span></div>`).join("");
+  $("#connection").textContent=ready?(API_BASE?"Download server connected":"Local engine connected"):"Setup needed";$("#connection").className="connection "+(ready?"connected":"offline");
+  $("#dependency-status").innerHTML=[["yt-dlp",dep.yt_dlp],["FFmpeg",dep.ffmpeg?"Available":null],["ffprobe",dep.ffprobe?"Available":null],["JavaScript runtime",dep.js_runtime],["Parallel HTTP engine",dep.aria2?"aria2 available":"Not installed: Standard fallback"]].map(([label,value])=>`<div class="dependency-row"><span>${label}</span><span class="${value?"":"missing"}">${escapeHTML(value||"Missing")}</span></div>`).join("");
   if(!ready)notice("The download engine needs setup. Open Settings to see missing dependencies, then follow the setup guide.");
 }
 $("#settings-open").addEventListener("click",()=>{$("#settings-dialog").showModal();checkHealth().catch(e=>toast(e.message));});
 $("#settings-close").addEventListener("click",()=>$("#settings-dialog").close());
 $("#access-form").addEventListener("submit",async(event)=>{
   event.preventDefault();$("#access-error").textContent="";
-  try{await api("/api/session",{method:"POST",body:JSON.stringify({key:$("#access-key").value})});$("#access-key").value="";$("#access-dialog").close();await checkHealth();await refreshJobs();}
+  try{await api("/api/session",{method:"POST",body:JSON.stringify({key:$("#access-key").value})});accessToken=$("#access-key").value;$("#access-key").value="";$("#access-dialog").close();await checkHealth();await refreshJobs();}
   catch(error){$("#access-error").textContent=error.message;}
+});
+document.addEventListener("click", async event=>{
+  const link=event.target.closest('a[href^="/api/jobs/"]');if(!link)return;
+  event.preventDefault();
+  const parts=link.getAttribute("href").split("/");
+  try{
+    const ticket=await api(`/api/jobs/${parts[3]}/files/${parts[5]}/ticket`,{method:"POST"});
+    const target=document.createElement("a");target.href=API_BASE+ticket.url;target.download=link.download;document.body.append(target);target.click();target.remove();
+  }catch(error){toast(error.message);}
 });
 $("#access-dialog").addEventListener("cancel",event=>event.preventDefault());
 async function poll(){
@@ -193,4 +204,5 @@ async function poll(){
   const active=state.jobs.some(j=>!terminal.has(j.status));
   setTimeout(poll,document.hidden?10000:active?1000:4000);
 }
+if(API_BASE){$("#access-dialog .muted").textContent="Enter your server access key. It stays in page memory and is not saved to localStorage.";$(".sidebar-bottom p").textContent="Prepared on your download server. Saved through your browser.";$("#settings-dialog > p").textContent="This website connects to your hosted download server.";}
 renderJobs();poll();

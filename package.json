@@ -1,0 +1,1 @@
+{"name":"downstream-frontend","private":true,"scripts":{"build":"node scripts/build-frontend.mjs"},"engines":{"node":">=22"}}

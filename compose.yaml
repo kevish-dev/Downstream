@@ -6,6 +6,8 @@ services:
     environment:
       # Binding remains loopback-only on the host. Supply your own long random key.
       DOWNSTREAM_API_KEY: "${DOWNSTREAM_API_KEY:?Set DOWNSTREAM_API_KEY to a long random access key}"
+      DOWNSTREAM_ALLOWED_HOSTS: "${DOWNSTREAM_ALLOWED_HOSTS:-}"
+      DOWNSTREAM_ALLOWED_ORIGINS: "${DOWNSTREAM_ALLOWED_ORIGINS:-}"
     volumes:
       - downstream-data:/data
     restart: unless-stopped

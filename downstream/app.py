@@ -4,6 +4,7 @@ import asyncio
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 import hmac
+import hashlib
 import os
 from pathlib import Path
 import secrets
@@ -15,6 +16,7 @@ import uuid
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -61,14 +63,17 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
                   docs_url=None, redoc_url=None, openapi_url=None)
     hosts = ["localhost", "127.0.0.1", "[::1]"] + [v.strip() for v in os.getenv("DOWNSTREAM_ALLOWED_HOSTS", "").split(",") if v.strip()]
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
+    allowed_origins = [v.strip().rstrip('/') for v in os.getenv('DOWNSTREAM_ALLOWED_ORIGINS', '').split(',') if v.strip()]
+    app.add_middleware(CORSMiddleware, allow_origins=allowed_origins, allow_credentials=False,
+                       allow_methods=['GET','POST','DELETE'], allow_headers=['Authorization','Content-Type'])
 
     @app.middleware("http")
     async def security(request: Request, call_next):
         origin = request.headers.get("origin")
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
-            if origin and origin != str(request.base_url).rstrip("/"):
+            if origin and origin != str(request.base_url).rstrip("/") and origin not in allowed_origins:
                 return JSONResponse({"detail": "Cross-origin requests are not allowed."}, status_code=403)
-            if request.headers.get("sec-fetch-site") == "cross-site":
+            if request.headers.get("sec-fetch-site") == "cross-site" and origin not in allowed_origins:
                 return JSONResponse({"detail": "Cross-site requests are not allowed."}, status_code=403)
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -195,6 +200,24 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         if not path.is_relative_to(manager.root / ident) or not path.is_file():
             raise HTTPException(410, "This temporary file is no longer available.")
         return FileResponse(path, filename=item["name"], media_type="application/octet-stream")
+
+    @app.post('/api/jobs/{ident}/files/{index}/ticket', dependencies=[Depends(authorize)])
+    def ticket(ident: str, index: int):
+        job = manager.get(ident)
+        if not job or job['status'] != 'completed' or index < 0 or index >= len(job['artifacts']):
+            raise HTTPException(404, 'Ready file not found.')
+        expires = int(time.time()) + 120
+        message = f'{ident}:{index}:{expires}'
+        signature = hmac.new(token.encode(), message.encode(), hashlib.sha256).hexdigest()
+        return {'url': f'/api/download/{ident}/{index}?expires={expires}&signature={signature}'}
+
+    @app.get('/api/download/{ident}/{index}')
+    def ticket_file(ident: str, index: int, expires: int, signature: str):
+        message = f'{ident}:{index}:{expires}'
+        expected = hmac.new(token.encode(), message.encode(), hashlib.sha256).hexdigest()
+        if expires < time.time() or not hmac.compare_digest(expected.encode(), signature.encode()):
+            raise HTTPException(403, 'This file link expired. Choose Save file again.')
+        return file(ident, index)
 
     @app.get("/guide")
     def guide():

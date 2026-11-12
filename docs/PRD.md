@@ -206,3 +206,7 @@ The website contains a visible How to use section with the paste, select, prepar
 - [YouTube processing and higher qualities](https://support.google.com/youtube/answer/71674?hl=en)
 - [YouTube terms](https://www.youtube.com/t/terms)
 
+
+## 13 November 2026 update
+
+Implemented Auto/Standard transfer modes with bounded 4/8-connection evaluation and safe fallback, transfer throughput in MB/s and Mbps, a Vercel frontend export, exact-origin backend access, memory-only frontend Bearer authentication, and expiring direct file links. See DEPLOYMENT.md. Public multi-user accounts/quotas remain deferred.

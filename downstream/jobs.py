@@ -163,6 +163,14 @@ class JobManager:
             nonlocal last_update, primary
             if line.startswith("__DS_FILE__"):
                 primary = Path(json.loads(line.removeprefix("__DS_FILE__"))).resolve()
+            elif line.startswith("__DS_TRANSFER__"):
+                value = json.loads(line.removeprefix("__DS_TRANSFER__"))
+                if not cancel.is_set():
+                    self.update(ident, transfer_engine=value['engine'], message=value['message'])
+            elif line.startswith("__DS_STAGE__"):
+                if not cancel.is_set():
+                    stage = line.removeprefix("__DS_STAGE__")
+                    self.update(ident, status=stage, message="Merging and preparing your file" if stage == "processing" else "Downloading selected stream", speed=None, eta=None)
             elif line.startswith("__DS_PROGRESS__"):
                 now = time.monotonic()
                 if now - last_update < 0.5:
@@ -178,7 +186,8 @@ class JobManager:
                 with self.lock:
                     if not cancel.is_set():
                         self.update(ident, status="downloading", message="Downloading selected stream", progress=round(percent, 1),
-                                    downloaded=downloaded, total=total, speed=progress.get("speed"), eta=progress.get("eta"))
+                                    downloaded=downloaded, total=total, speed=progress.get("speed"), eta=progress.get("eta"),
+                                    connections=progress.get("connections"), transfer_engine=progress.get("engine", "native"))
             elif line.startswith(("[Merger]", "[VideoRemuxer]", "[ExtractAudio]", "[Metadata]", "[SubtitlesConvertor]")):
                 with self.lock:
                     if not cancel.is_set():

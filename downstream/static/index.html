@@ -7,6 +7,7 @@
   <title>Downstream · Save what matters</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/config.js"></script>
   <script src="/static/app.js" defer></script>
 </head>
 <body>
@@ -46,6 +47,7 @@
               <p class="small muted format-footnote">Sizes marked ≈ are estimates for the selected stream. A video-only stream needs an additional audio track.</p>
               <div class="export-settings"><label id="audio-track-label">Audio track<select id="audio-track"></select></label><label>Save format<select id="output-format"></select></label></div>
               <p id="output-explanation" class="output-note"></p>
+              <label class="transfer-label">Transfer mode<select id="transfer-mode"><option value="auto">Auto · adaptive parallel downloads</option><option value="standard">Standard · native downloader</option></select></label><p class="small muted transfer-label">Auto tries 4 connections and compares 8 for longer HTTP transfers. Speed depends on the source and your connection.</p>
               <details class="extras"><summary>Captions &amp; file extras <span aria-hidden="true">+</span></summary><div class="extras-content"><label class="check"><input id="metadata" type="checkbox" checked> Add title and channel metadata</label><label class="check"><input id="thumbnail" type="checkbox"> Include thumbnail as a separate file</label><label class="caption-label">Captions<select id="subtitles"><option value="">No captions</option></select></label></div></details>
               <div class="download-footer"><label class="check rights"><input id="rights" type="checkbox"> I have permission to download this content.</label><div class="prepare-row"><p id="selection-summary" class="small muted"></p><button id="prepare-button" class="primary" disabled>Prepare download <span aria-hidden="true">↓</span></button></div></div>
             </section>
@@ -61,7 +63,7 @@
             <li><span class="step-number" aria-hidden="true">3</span><h3>Prepare your file</h3><p>Choose an output format and optional captions. Confirm you have permission, then select <strong>Prepare download</strong>.</p></li>
             <li><span class="step-number" aria-hidden="true">4</span><h3>Save it to your system</h3><p>Wait for <strong>Ready to save</strong>, then click <strong>Save file</strong>. Your browser controls the save location.</p></li>
           </ol>
-          <div class="how-to-notes"><p><strong>For maximum source quality:</strong> choose Best available and MKV. A source-quality download preserves the available playback streams. Converting to MP3 or H.264 can reduce quality.</p><p><strong>To choose your download folder:</strong> enable “Ask where to save each file” in your browser settings. Keep this website’s server running while files prepare.</p><p><strong>What you need:</strong> a public video link, permission to save the content, and enough free disk space. No YouTube API key or account sign-in is needed for supported public videos. YouTube may restrict some requests.</p></div>
+          <div class="how-to-notes"><p><strong>Transfer mode:</strong> Auto adapts parallel HTTP connections when supported. Standard uses the native downloader. The speed shown is measured throughput, not your advertised internet plan speed.</p><p><strong>For maximum source quality:</strong> choose Best available and MKV. A source-quality download preserves the available playback streams. Converting to MP3 or H.264 can reduce quality.</p><p><strong>To choose your download folder:</strong> enable “Ask where to save each file” in your browser settings. Keep this website’s server running while files prepare.</p><p><strong>What you need:</strong> a public video link, permission to save the content, and enough free disk space. No YouTube API key or account sign-in is needed for supported public videos. YouTube may restrict some requests.</p></div>
         </section>
       </section>
       <section id="history-view" hidden><div class="page-heading"><p class="eyebrow">YOUR DOWNLOADS, ALL IN ONE PLACE.</p><h1>A little collection<span>.</span></h1><p>Save ready files, retry interrupted jobs, or clear temporary files.</p></div><div class="history-toolbar"><label for="history-search">Search your downloads</label><input id="history-search" type="search" placeholder="Search by title or channel"><select id="history-filter" aria-label="Filter downloads by status"><option value="all">All downloads</option><option value="active">In progress</option><option value="completed">Ready to save</option><option value="failed">Needs attention</option></select></div><div id="history-jobs" class="history-jobs"></div><p class="small muted">Temporary media and partial files expire 24 hours after a job is created. Files you already saved to your computer remain yours to manage.</p></section>

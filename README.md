@@ -20,6 +20,12 @@ python3 launch.py
 
 The website includes a visible **How to use** section. See `docs/YOUR-INPUTS.md` for the inputs you need; nothing else is required to finish this local release.
 
+## Transfer speed and hosted deployment
+
+**Auto** now uses aria2 for eligible HTTP streams, starts with four connections, and trials eight on longer transfers. It retains eight only when measured throughput improves. Standard mode and safe native fallback are available. On macOS: `brew install aria2`. The Docker image includes it. The interface shows MB/s, Mbps, received bytes, and connection count. Source quality remains the default; no bandwidth guarantee is implied.
+
+**Vercel:** the frontend can deploy there using the included `vercel.json`. The persistent download backend must run on a Docker-capable host. See [Deployment guide](docs/DEPLOYMENT.md) for exact environment variables, authentication, persistent storage, and frontend setup.
+
 ## Use the website
 
 1. Paste a YouTube watch URL, short link, Shorts URL, or finished livestream URL.

@@ -1,0 +1,1 @@
+window.DOWNSTREAM_CONFIG = {};

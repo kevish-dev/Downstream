@@ -48,6 +48,7 @@ class DownloadRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     inspection_id: str
     mode: Literal["video", "audio"] = "video"
+    transfer: Literal["auto", "standard"] = "auto"
     format_id: str
     audio_id: str | None = None
     output: Literal["mkv", "mp4", "webm", "mp4-h264", "original", "mp3", "m4a", "opus", "flac", "wav"] = "mkv"

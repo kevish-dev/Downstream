@@ -24,3 +24,7 @@ The owner requested that further testing and browser automation stop so they can
 - Final documentation, the How to use section, and final source synchronization were completed without further testing at the owner's request.
 - The website runs locally. It has not been deployed as a public multi-user service. The standalone download CLI is deferred.
 - Browser save location remains under the user's browser settings. A website cannot silently select an arbitrary folder on the user's system.
+
+## 13 November 2026: adaptive download and deployment update
+
+The owner subsequently authorized implementing the speed changes and preparing deployment. 42 automated checks pass, including adaptive four/eight connection decisions, safe native fallback with sparse partials, worker selection, cross-origin authentication, and signed file delivery. The Vercel static frontend build and JavaScript syntax checks pass. No computer-use automation was used for this update. A real 4K60 benchmark is recorded in SPEED-UPDATE.md. Docker and an actual Vercel/cloud backend deployment were not executed.

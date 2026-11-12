@@ -45,7 +45,7 @@ def dependencies() -> dict:
         version = None
     runtime = next((name for name in ("deno", "node", "bun", "qjs") if shutil.which(name)), None)
     return {"yt_dlp": version, "ffmpeg": bool(shutil.which("ffmpeg")),
-            "ffprobe": bool(shutil.which("ffprobe")), "js_runtime": runtime,
+            "ffprobe": bool(shutil.which("ffprobe")), "js_runtime": runtime, "aria2": bool(shutil.which("aria2c")),
             "ready": bool(version and shutil.which("ffmpeg") and shutil.which("ffprobe") and runtime)}
 
 
@@ -179,7 +179,9 @@ def download_command(request: DownloadRequest, info: dict, url: str, folder: Pat
                            "--paths", str(folder), "--output", "%(title).120B [%(id)s].%(ext)s",
                            "--format", selection,
                            "--progress-template", "download:__DS_PROGRESS__%(progress)j",
-                           "--print", "after_move:__DS_FILE__%(filepath)j"]
+                           "--print", "after_move:__DS_FILE__%(filepath)j",
+                           "--print", "before_dl:__DS_STAGE__downloading",
+                           "--print", "post_process:__DS_STAGE__processing"]
     if request.mode == "video":
         container = "mkv" if request.output == "mp4-h264" else request.output
         cmd += ["--merge-output-format", container, "--remux-video", container]
@@ -192,7 +194,7 @@ def download_command(request: DownloadRequest, info: dict, url: str, folder: Pat
     if request.subtitle:
         source, lang = request.subtitle.split(":", 1)
         cmd += ["--write-subs" if source == "manual" else "--write-auto-subs", "--sub-langs", lang, "--convert-subs", "srt"]
-    return cmd + ["--", url]
+    return [sys.executable, "-m", "downstream.worker", request.transfer] + cmd[3:] + ["--", url]
 
 
 def run_process(cmd: list[str], cancel: threading.Event, register: Callable,

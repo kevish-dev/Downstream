@@ -22,3 +22,7 @@ Provide the hosting account/provider you want to use, desired domain, expected u
 
 Open `Downloads/VS stuff/downstream` and double-click `Start Downstream.command`. Open `http://127.0.0.1:8765/` if your browser does not open automatically. Keep the server window running while downloads prepare.
 
+
+## Hosting update: 13 November 2026
+
+The Vercel frontend export is now included. To finish an actual hosted deployment, supply a persistent Docker backend host and HTTPS hostname, your Vercel project/domain, and a shared backend access key. Set the backend URL in Vercel and explicitly allow the frontend origin on the backend. See DEPLOYMENT.md. Local use needs no hosting details.
