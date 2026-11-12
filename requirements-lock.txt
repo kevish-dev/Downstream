@@ -1,0 +1,26 @@
+# Python dependency snapshot used for this release; generated 2026-11-12.
+# Update yt-dlp and its compatible EJS package when upstream changes.
+annotated-doc==0.0.6
+annotated-types==0.8.0
+anyio==4.16.0
+brotli==1.2.1
+certifi==2026.10.23
+charset-normalizer==3.5.2
+click==8.5.1
+fastapi==0.162.5
+h11==0.16.0
+idna==3.20
+mutagen==1.48.1
+opentelemetry-api==1.45.2
+pycryptodomex==3.24.2
+pydantic==2.14.3
+pydantic-core==2.50.4
+requests==2.34.2
+starlette==1.10.0
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+urllib3==2.8.0
+uvicorn==0.54.0
+websockets==17.4
+yt-dlp==2026.10.26
+yt-dlp-ejs==0.8.0
