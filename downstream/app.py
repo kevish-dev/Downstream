@@ -14,15 +14,15 @@ from urllib.parse import urlparse
 import uuid
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import engine
+from . import engine, preview
 from .jobs import JobManager, public_job
-from .models import DownloadRequest, InspectRequest, UserError, canonical_url
+from .models import DownloadRequest, InspectRequest, LocalDownload, UserError, canonical_url
 
 STATIC = Path(__file__).parent / "static"
 
@@ -31,11 +31,12 @@ class SessionRequest(BaseModel):
     key: str = Field(max_length=1024)
 
 
-def create_app(data_dir: Path | None = None) -> FastAPI:
+def create_app(data_dir: Path | None = None, downloads: Path | None = None) -> FastAPI:
     root = data_dir or Path(os.getenv("DOWNSTREAM_DATA_DIR", ".downstream"))
     configured_key = os.getenv("DOWNSTREAM_API_KEY", "")
     token = configured_key or secrets.token_urlsafe(32)
     inspections = {}
+    preview_slots = asyncio.Semaphore(2)
     inspection_lock = threading.Lock()
     inspect_slots = threading.BoundedSemaphore(2)
     rates = defaultdict(deque)
@@ -44,12 +45,16 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app):
         nonlocal manager
-        manager = JobManager(root)
+        manager = JobManager(root, downloads=downloads)
         app.state.manager = manager
         async def cleanup():
             while True:
                 await asyncio.sleep(300)
                 await asyncio.to_thread(manager.cleanup)
+                with inspection_lock:
+                    for ident, record in list(inspections.items()):
+                        if time.monotonic() - record[0] > 900:
+                            inspections.pop(ident)
         task = asyncio.create_task(cleanup())
         yield
         task.cancel()
@@ -77,9 +82,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
                 return JSONResponse({"detail": "Cross-site requests are not allowed."}, status_code=403)
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' https://i.ytimg.com https://i1.ytimg.com https://i2.ytimg.com https://i3.ytimg.com https://i4.ytimg.com; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        response.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' https://i.ytimg.com https://i1.ytimg.com https://i2.ytimg.com https://i3.ytimg.com https://i4.ytimg.com; style-src 'self'; script-src 'self' https://www.youtube.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
         if request.url.path.startswith("/api/") or request.url.path == "/":
             response.headers["Cache-Control"] = "no-store"
         return response
@@ -143,6 +148,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             info = await asyncio.to_thread(engine.inspect_video, url)
         finally:
             inspect_slots.release()
+        source = info.pop("_source", None)
         ident = uuid.uuid4().hex
         with inspection_lock:
             for key in list(inspections):
@@ -150,17 +156,50 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
                     inspections.pop(key)
             if len(inspections) >= 100:
                 inspections.pop(next(iter(inspections)))
-            inspections[ident] = (time.monotonic(), url, info)
-        return {"inspection_id": ident, "url": url, "expires_in": 900, **info}
+            inspections[ident] = (time.monotonic(), url, info, source)
+        return {"inspection_id": ident, "url": url, "expires_in": 900,
+                "local_preview": bool(preview.inputs(source)), **info}
+
+    def inspection(ident: str):
+        with inspection_lock:
+            record = inspections.get(ident)
+        if not record or time.monotonic() - record[0] > 900:
+            raise HTTPException(410, "This inspection expired. Inspect the link again before downloading.")
+        return record[1:]
+
+    @app.get("/api/preview/{ident}", dependencies=[Depends(authorize)])
+    async def preview_range(ident: str, start: int, end: int):
+        _, info, source = inspection(ident)
+        if not 0 <= start < end <= round((info.get("duration") or 0) * 1000):
+            raise UserError("Preview times must be within the video.")
+        chunks = preview.play(source, start, end, preview_slots)
+        first = await anext(chunks)
+
+        async def playback():
+            try:
+                yield first
+                async for chunk in chunks:
+                    yield chunk
+            finally:
+                await chunks.aclose()
+
+        return StreamingResponse(playback(), media_type="video/mp4")
+
+    @app.post("/api/downloads", status_code=202, dependencies=[Depends(authorize)])
+    async def local_download(body: LocalDownload, request: Request):
+        loopback = {"localhost", "127.0.0.1", "::1"}
+        if (request.url.hostname not in loopback or not request.client or request.client.host not in loopback
+                or request.headers.get("origin", str(request.base_url).rstrip("/")) != str(request.base_url).rstrip("/")):
+            raise HTTPException(403, "Direct downloads are local only.")
+        rate_limit(request, "jobs", 20)
+        url, info, source = inspection(body.inspection_id)
+        selected = engine.original_selection(body, info)
+        return public_job(manager.submit(selected, info, url, local=True, source=source))
 
     @app.post("/api/jobs", status_code=202, dependencies=[Depends(authorize)])
     async def start(body: DownloadRequest, request: Request):
         rate_limit(request, "jobs", 20)
-        with inspection_lock:
-            record = inspections.get(body.inspection_id)
-        if not record or time.monotonic() - record[0] > 900:
-            raise HTTPException(410, "This inspection expired. Inspect the link again before downloading.")
-        _, url, info = record
+        url, info, _ = inspection(body.inspection_id)
         return public_job(manager.submit(body, info, url))
 
     @app.get("/api/jobs", dependencies=[Depends(authorize)])
@@ -179,8 +218,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         return public_job(manager.cancel(ident))
 
     @app.post("/api/jobs/{ident}/retry", dependencies=[Depends(authorize)])
-    def retry(ident: str):
-        return public_job(manager.retry(ident))
+    def retry(ident: str, from_disk: bool = False):
+        return public_job(manager.retry(ident, from_disk=from_disk))
 
     @app.delete("/api/jobs/{ident}", status_code=204, dependencies=[Depends(authorize)])
     def delete(ident: str):
@@ -199,7 +238,10 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         path = (manager.root / ident / item["name"]).resolve()
         if not path.is_relative_to(manager.root / ident) or not path.is_file():
             raise HTTPException(410, "This temporary file is no longer available.")
-        return FileResponse(path, filename=item["name"], media_type="application/octet-stream")
+        media_type = "application/octet-stream"
+        if job.get("request", {}).get("start_ms") is not None and index == 0:
+            media_type = "audio/mpeg" if job["request"]["mode"] == "audio" else "video/mp4"
+        return FileResponse(path, filename=item["name"], media_type=media_type)
 
     @app.post('/api/jobs/{ident}/files/{index}/ticket', dependencies=[Depends(authorize)])
     def ticket(ident: str, index: int):

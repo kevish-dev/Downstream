@@ -1,77 +1,83 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f7f4">
-  <meta name="description" content="Choose available YouTube video and audio streams and save verified files to your computer.">
-  <title>Downstream · Save what matters</title>
-  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/style.css">
-  <script src="/static/config.js"></script>
-  <script src="/static/app.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Downstream</title>
+  <link rel="icon" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/style.css?v=6">
+  <script defer src="/static/app.js?v=6"></script>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
-  <header class="topbar">
-    <a class="brand" href="/" aria-label="Downstream home"><span class="brand-mark" aria-hidden="true">↧</span>downstream<span class="brand-period">.</span></a>
-    <div class="top-right"><span id="connection" class="connection">Connecting…</span><button class="text-button" id="top-view" data-view="history">History</button><button class="text-button" id="settings-open">Settings <span aria-hidden="true">↗</span></button></div>
-  </header>
-  <div class="app-layout">
-    <aside class="sidebar" aria-label="Workspace navigation">
-      <p class="nav-label">YOUR WORKSPACE</p>
-      <nav><button class="nav-item active" data-view="download"><span aria-hidden="true">↓</span> New download</button><button class="nav-item" data-view="history"><span aria-hidden="true">≡</span> Download history <span id="history-count" class="count">0</span></button><button class="nav-item" id="how-to-open"><span aria-hidden="true">?</span> How to use</button></nav>
-      <div class="sidebar-bottom"><div class="local-mark" aria-hidden="true">⌘</div><strong>Your files. Your computer.</strong><p>Prepared locally.<br>Saved through your browser.</p><a href="/guide" target="_blank" rel="noopener">Setup &amp; help <span aria-hidden="true">↗</span></a></div>
-    </aside>
-    <main id="main">
-      <section id="download-view">
-        <div class="page-heading"><p class="eyebrow">A LITTLE LESS STREAMING. A LITTLE MORE KEEPING.</p><h1>Good things are<br>worth saving<span>.</span></h1><p>Choose the quality. Keep the detail. Save it to your computer.</p></div>
-        <div class="workspace-grid">
-          <div class="download-column">
-            <form id="inspect-form" class="url-panel">
-              <label for="video-url">Start with a YouTube link</label>
-              <div class="url-row"><span class="link-symbol" aria-hidden="true">↗</span><input id="video-url" name="url" type="text" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…" required maxlength="2048" aria-describedby="url-help"><button id="inspect-button" class="primary" type="submit">Inspect link <span aria-hidden="true">→</span></button></div>
-              <p id="url-help" class="small muted">Videos, Shorts, and finished livestreams. Available formats are checked for each link.</p>
-            </form>
-            <div id="notice" class="notice" role="alert" hidden></div>
-            <section id="inspection-loading" class="loading-panel" aria-live="polite" hidden><span class="spinner" aria-hidden="true"></span><strong>Finding your formats</strong><p>Checking video qualities, audio tracks, and captions. This can take up to a minute.</p></section>
-            <section id="empty-state" class="empty-panel">
-              <div class="empty-graphic" aria-hidden="true"><div class="format-stamp">4K<span>60 FPS</span></div><span class="route-line"></span><div class="save-stamp">↓</div></div>
-              <h2>The quality you choose.<br>The file you keep.</h2><p>Available resolutions, frame rates, and audio tracks.<br>One place to choose exactly what you need.</p>
-              <div class="feature-strip"><span>Source quality</span><span>Audio only</span><span>Captions</span></div>
-            </section>
-            <section id="inspector" class="inspector" hidden aria-label="Video formats">
-              <div class="video-summary"><img id="video-thumbnail" alt="Video thumbnail" referrerpolicy="no-referrer"><div><p id="video-channel" class="small muted"></p><h2 id="video-title"></h2><div id="video-meta" class="video-meta"></div></div></div>
-              <div class="format-toolbar"><div class="segmented" role="group" aria-label="Download type"><button type="button" data-mode="video" class="selected" aria-pressed="true">Video + audio</button><button type="button" data-mode="audio" aria-pressed="false">Audio only</button></div><button id="best-format" class="text-button">Best available <span aria-hidden="true">↗</span></button></div>
-              <div class="table-top"><h3 id="format-heading">Available video streams</h3><label class="filter-label">Quality <select id="quality-filter" aria-label="Filter by resolution"><option value="all">All qualities</option></select></label></div>
-              <div class="format-scroll" tabindex="0" aria-label="Scrollable available formats"><table class="formats"><thead><tr><th scope="col">Select</th><th id="quality-heading" scope="col">Quality</th><th scope="col">Codec / track</th><th scope="col">File size</th></tr></thead><tbody id="format-rows"></tbody></table></div>
-              <p class="small muted format-footnote">Sizes marked ≈ are estimates for the selected stream. A video-only stream needs an additional audio track.</p>
-              <div class="export-settings"><label id="audio-track-label">Audio track<select id="audio-track"></select></label><label>Save format<select id="output-format"></select></label></div>
-              <p id="output-explanation" class="output-note"></p>
-              <label class="transfer-label">Transfer mode<select id="transfer-mode"><option value="auto">Auto · adaptive parallel downloads</option><option value="standard">Standard · native downloader</option></select></label><p class="small muted transfer-label">Auto tries 4 connections and compares 8 for longer HTTP transfers. Speed depends on the source and your connection.</p>
-              <details class="extras"><summary>Captions &amp; file extras <span aria-hidden="true">+</span></summary><div class="extras-content"><label class="check"><input id="metadata" type="checkbox" checked> Add title and channel metadata</label><label class="check"><input id="thumbnail" type="checkbox"> Include thumbnail as a separate file</label><label class="caption-label">Captions<select id="subtitles"><option value="">No captions</option></select></label></div></details>
-              <div class="download-footer"><label class="check rights"><input id="rights" type="checkbox"> I have permission to download this content.</label><div class="prepare-row"><p id="selection-summary" class="small muted"></p><button id="prepare-button" class="primary" disabled>Prepare download <span aria-hidden="true">↓</span></button></div></div>
-            </section>
-            <p class="rights-note">Save content you own or are authorized to download. Availability and platform terms apply. <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube terms ↗</a></p>
+<header><div class="bar">
+  <a class="brand" href="#downloads"><img width="32" height="32" src="/static/favicon.svg" alt="">Downstream</a>
+  <nav><a href="#downloads" aria-current="page">Downloads</a><a href="#history">Download history</a></nav>
+</div></header>
+<main>
+  <section id="downloads">
+    <form id="inspect">
+      <h1><label for="url">Download from YouTube</label></h1>
+      <div class="link">
+        <svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true"><rect x="0" y="1" width="26" height="18" rx="5" fill="#ed2323"/><path d="M11 6v8l7-4Z" fill="white"/></svg>
+        <input id="url" type="text" inputmode="url" required maxlength="2048" autocomplete="off" placeholder="Paste a YouTube link" aria-label="YouTube link">
+        <button class="primary" id="inspectButton">Inspect link</button>
+      </div>
+    </form>
+    <p id="notice" role="alert" hidden></p>
+    <section id="editor" hidden>
+      <div>
+        <div class="screen"><div id="player"></div></div>
+        <p id="previewError" role="status" hidden></p>
+        <div id="trim">
+          <div class="track">
+            <div class="rail"><div id="span"></div><div id="cursor"></div></div>
+            <input type="range" id="start" min="0" step="1" aria-label="Clip start">
+            <input type="range" id="end" min="0" step="1" aria-label="Clip end">
           </div>
-          <aside class="queue-panel" aria-label="Recent downloads"><div class="queue-heading"><h2>Your downloads</h2><span id="queue-count">0 active</span></div><p class="queue-intro">Ready when you are.</p><div id="recent-jobs"></div><div class="save-tip"><span aria-hidden="true">↙</span><p><strong>From stream to your system.</strong><br>When a file is ready, choose “Save file”. Your browser handles where it goes.</p></div></aside>
+          <div class="times">
+            <label>Start<input id="from" autocomplete="off" spellcheck="false"></label>
+            <label>End<input id="to" autocomplete="off" spellcheck="false"></label>
+            <button id="preview" disabled>Preview</button>
+            <button id="reset">Reset</button>
+          </div>
+          <p id="timeError" role="alert" hidden></p>
         </div>
-        <section id="how-to-use" class="how-to-use" aria-labelledby="how-to-heading">
-          <div class="how-to-heading"><h2 id="how-to-heading">How to use</h2><p>From a YouTube link to a file on your computer.</p></div>
-          <ol class="how-to-steps">
-            <li><span class="step-number" aria-hidden="true">1</span><h3>Paste your link</h3><p>Copy a YouTube video or Shorts link into the box above and choose <strong>Inspect link</strong>.</p></li>
-            <li><span class="step-number" aria-hidden="true">2</span><h3>Choose what to keep</h3><p>Select <strong>Video + audio</strong> or <strong>Audio only</strong>. Choose a listed quality or use <strong>Best available</strong>.</p></li>
-            <li><span class="step-number" aria-hidden="true">3</span><h3>Prepare your file</h3><p>Choose an output format and optional captions. Confirm you have permission, then select <strong>Prepare download</strong>.</p></li>
-            <li><span class="step-number" aria-hidden="true">4</span><h3>Save it to your system</h3><p>Wait for <strong>Ready to save</strong>, then click <strong>Save file</strong>. Your browser controls the save location.</p></li>
-          </ol>
-          <div class="how-to-notes"><p><strong>Transfer mode:</strong> Auto adapts parallel HTTP connections when supported. Standard uses the native downloader. The speed shown is measured throughput, not your advertised internet plan speed.</p><p><strong>For maximum source quality:</strong> choose Best available and MKV. A source-quality download preserves the available playback streams. Converting to MP3 or H.264 can reduce quality.</p><p><strong>To choose your download folder:</strong> enable “Ask where to save each file” in your browser settings. Keep this website’s server running while files prepare.</p><p><strong>What you need:</strong> a public video link, permission to save the content, and enough free disk space. No YouTube API key or account sign-in is needed for supported public videos. YouTube may restrict some requests.</p></div>
-        </section>
-      </section>
-      <section id="history-view" hidden><div class="page-heading"><p class="eyebrow">YOUR DOWNLOADS, ALL IN ONE PLACE.</p><h1>A little collection<span>.</span></h1><p>Save ready files, retry interrupted jobs, or clear temporary files.</p></div><div class="history-toolbar"><label for="history-search">Search your downloads</label><input id="history-search" type="search" placeholder="Search by title or channel"><select id="history-filter" aria-label="Filter downloads by status"><option value="all">All downloads</option><option value="active">In progress</option><option value="completed">Ready to save</option><option value="failed">Needs attention</option></select></div><div id="history-jobs" class="history-jobs"></div><p class="small muted">Temporary media and partial files expire 24 hours after a job is created. Files you already saved to your computer remain yours to manage.</p></section>
-      <footer class="page-footer"><span>A clearer path from play to save.</span><span>Made for your own library <span aria-hidden="true">↧</span></span></footer>
-    </main>
-  </div>
-  <dialog id="settings-dialog"><div class="dialog-heading"><h2>Workspace settings</h2><button class="icon-button" id="settings-close" aria-label="Close settings">×</button></div><p class="muted">This website prepares files on the computer running the server.</p><div id="dependency-status" class="dependency-status"></div><h3>Where your files go</h3><p>Use <strong>Save file</strong> after a job completes. Your browser saves it to its download folder. To choose a folder each time, enable “Ask where to save each file” in your browser settings.</p><div class="settings-note">Two simultaneous jobs · 8 GiB per stream · temporary files kept for 24 hours</div><a href="/guide" target="_blank" rel="noopener" class="secondary">Open setup guide ↗</a></dialog>
-  <dialog id="access-dialog"><h2>Connect to your workspace</h2><p class="muted">This server requires an access key. It stays in an HTTP-only session cookie.</p><form id="access-form"><label for="access-key">Server access key</label><input id="access-key" type="password" required autocomplete="current-password"><p id="access-error" class="error-text" role="alert"></p><button class="primary" type="submit">Connect →</button></form></dialog>
-  <div id="toast" class="toast" role="status" hidden></div>
+      </div>
+      <form id="export">
+        <h2 id="title"></h2>
+        <div id="summary"></div>
+        <label>Download quality
+          <select id="quality"></select>
+        </label>
+        <label>File format
+          <select id="output">
+            <option value="mp4" selected>MP4</option>
+            <option value="mkv">MKV</option>
+          </select>
+        </label>
+        <label class="rights"><input type="checkbox" id="rights" required>I have permission to download this content.</label>
+        <button class="primary" id="download">Download</button>
+        <p id="exportError" role="alert" hidden></p>
+      </form>
+    </section>
+    <section id="queue" aria-label="Current downloads"></section>
+  </section>
+  <section id="history" hidden>
+    <h1>Download history</h1>
+    <div id="jobs"></div>
+  </section>
+</main>
+<dialog id="playback" aria-label="Clip preview">
+  <video controls playsinline></video>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<dialog id="access-dialog">
+  <form id="access-form">
+    <label>Server access key<input type="password" id="access-key" required></label>
+    <p id="access-error" role="alert"></p>
+    <button class="primary">Connect</button>
+  </form>
+</dialog>
+<p role="alert" id="toast" hidden></p>
 </body>
 </html>

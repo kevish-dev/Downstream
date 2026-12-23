@@ -76,7 +76,6 @@ class AdaptiveHTTPFD(HttpFD):
             partial.unlink(missing_ok=True)
             Path(str(partial) + '.aria2').unlink(missing_ok=True)
             print('__DS_TRANSFER__' + json.dumps({'engine':'native','message':'Parallel transfer unavailable; using standard download'}), flush=True)
-            time.sleep(3)
             return super().real_download(filename, info_dict)
 
     def parallel(self, filename, info):
@@ -159,7 +158,7 @@ class AdaptiveHTTPFD(HttpFD):
                     emit({'downloaded_bytes':completed,'total_bytes':total or None,'speed':speed or None,
                           'eta':(total-completed)/speed if total and speed else None,
                           'connections':int(item.get('connections') or 0),'engine':'aria2'})
-                time.sleep(.5)
+                time.sleep(.25)
         finally:
             if proc.poll() is None:
                 proc.terminate()

@@ -143,3 +143,27 @@ def test_queued_cancel_can_retry_without_waiting_for_worker(tmp_path,monkeypatch
         assert manager.retry(second["id"])["status"]=="queued"
     finally:
         manager.close()
+
+
+@pytest.mark.parametrize("end_ms, expected", [(1000, "completed"), (400, "failed")])
+def test_clip_api_history_and_duration(client, monkeypatch, info, media, end_ms, expected):
+    fake_download(monkeypatch, media)
+    monkeypatch.setattr(engine, "inspect_video", lambda url: info)
+    source = client.post("/api/inspect", json={"url": "https://youtu.be/BaW_jenozKc"}).json()
+    body = dict(inspection_id=source["inspection_id"], format_id="v1", audio_id="a1",
+                output="mp4-h264", rights_confirmed=True, start_ms=0, end_ms=end_ms)
+    assert client.post("/api/jobs", json={**body, "end_ms": 1100}).status_code == 400
+    response = client.post("/api/jobs", json=body)
+    assert response.status_code == 202
+    ident = response.json()["id"]
+    job = wait_job(client, ident)
+    assert job["status"] == expected, job
+    selection = client.get("/api/jobs").json()["jobs"][0]["selection"]
+    assert selection["start_ms"] == 0 and selection["end_ms"] == end_ms
+    assert client.get(f"/api/jobs/{ident}/files/0").status_code == (200 if expected == "completed" else 409)
+    if expected == "completed":
+        ticket = client.post(f"/api/jobs/{ident}/files/0/ticket").json()
+        part = client.get(ticket["url"], headers={"Range": "bytes=0-31"})
+        assert part.status_code == 206
+        assert part.headers["content-type"] == "video/mp4"
+        assert part.content == media.read_bytes()[:32]

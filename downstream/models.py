@@ -15,7 +15,7 @@ def canonical_url(value: str) -> str:
         value = "https://" + value
     parsed = urlparse(value)
     if parsed.scheme not in ("http", "https") or parsed.username or parsed.password:
-        raise ValueError("Paste a public YouTube video link.")
+        raise ValueError("Paste a public or unlisted YouTube video link.")
     try:
         if parsed.port is not None:
             raise ValueError("Custom ports are not supported.")
@@ -25,6 +25,11 @@ def canonical_url(value: str) -> str:
     parts = parsed.path.strip("/").split("/")
     if host in ("youtu.be", "www.youtu.be"):
         video_id = parts[0] if len(parts) == 1 else ""
+    elif host == "studio.youtube.com":
+        # Studio links identify the video. Only request its regular watch page.
+        video_id = parts[1] if len(parts) >= 2 and parts[0] == "video" else ""
+    elif host in ("youtube-nocookie.com", "www.youtube-nocookie.com"):
+        video_id = parts[1] if len(parts) == 2 and parts[0] == "embed" else ""
     elif host in ("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"):
         if parsed.path == "/watch":
             video_id = parse_qs(parsed.query).get("v", [""])[0]
@@ -44,9 +49,17 @@ class InspectRequest(BaseModel):
     url: str = Field(min_length=1, max_length=2048)
 
 
-class DownloadRequest(BaseModel):
+class LocalDownload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     inspection_id: str
+    format_id: str | None = Field(default=None, min_length=1, max_length=64)
+    output: Literal["mp4", "mkv"] = "mp4"
+    start_ms: int | None = Field(default=None, ge=0, strict=True)
+    end_ms: int | None = Field(default=None, gt=0, strict=True)
+    rights_confirmed: bool = False
+
+
+class DownloadRequest(LocalDownload):
     mode: Literal["video", "audio"] = "video"
     transfer: Literal["auto", "standard"] = "auto"
     format_id: str
@@ -55,9 +68,12 @@ class DownloadRequest(BaseModel):
     metadata: bool = True
     thumbnail: bool = False
     subtitle: str | None = Field(default=None, max_length=40)
-    rights_confirmed: bool = False
 
 
 class UserError(Exception):
     pass
 
+
+
+class MediaForbidden(UserError):
+    """The media server rejected a previously resolved track URL."""
